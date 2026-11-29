@@ -299,6 +299,10 @@
       <label class="chip"><input type="checkbox" id="opt-inv1"><span>1er renversement</span></label>
       <label class="chip"><input type="checkbox" id="opt-inv2"><span>2e renversement</span></label>
     </div>
+    <div class="group">
+      <span class="group-label">Affichage</span>
+      <label class="chip"><input type="checkbox" id="opt-show"><span>Solution toujours visible</span></label>
+    </div>
     <div class="group" id="mic-group" hidden>
       <span class="group-label">Micro</span>
       <button class="mic" id="mic" type="button" aria-pressed="false">
@@ -431,7 +435,7 @@
     const c = deck.pop();
     drawn++;
     current = { combo: c, chord: buildChord(c.roots[0], c.q, c.inv) };
-    revealed = false;
+    revealed = $("opt-show").checked;
     resetListen();
     render();
   }
@@ -508,7 +512,7 @@
 
     const answer = $("answer");
     if (revealed) {
-      $("step").textContent = "Solution";
+      $("step").textContent = $("opt-show").checked ? "Joue cet accord" : "Solution";
       answer.classList.add("show");
       answer.innerHTML = keyboardSVG(ch) +
         `<div class="notes"><span>Notes : <b>${ch.notes.map((n) => noteHTML(n, "inline-acc")).join(" · ")}</b></span>` +
@@ -770,6 +774,13 @@
       try { localStorage.setItem(KEY + "-vol", $("vol").value); } catch (e) {}
     });
   }
+
+  // Solution toujours visible : pour apprendre les positions avant de s'entraîner.
+  try { $("opt-show").checked = localStorage.getItem(KEY + "-show") === "1"; } catch (e) {}
+  $("opt-show").addEventListener("change", () => {
+    try { localStorage.setItem(KEY + "-show", $("opt-show").checked ? "1" : "0"); } catch (e) {}
+    if (current && $("opt-show").checked && !revealed) { revealed = true; render(); }
+  });
 
   refill(true);
   draw();
