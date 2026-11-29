@@ -1,0 +1,772 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tirage d'accords</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Music&text=%E2%99%AF%E2%99%AD&display=swap">
+<style>
+  /* Layout : une colonne centrée, une grande scène cliquable (nom de l'accord puis clavier), réglages en puces au-dessus. */
+  :root {
+    --bg: #ECF0F1;
+    --surface: #FFFFFF;
+    --ink: #14191C;
+    --muted: #5B686E;
+    --line: #D2DADD;
+    --accent: #0B7377;
+    --accent-ink: #FFFFFF;
+    --dot: #E0261C;
+    --dot-ink: #FFFFFF;
+    --key-white: #FFFFFF;
+    --key-black: #1A1E21;
+    --key-edge: #9AA6AB;
+    --key-hit: #FCDCD8;
+    --key-label: #8A979C;
+    --ok: #1C8448;
+    --warn: #B0560A;
+
+    --f-display: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+    --f-body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --f-acc: "Noto Music", "Apple Symbols", "Segoe UI Symbol", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0D1113; --surface: #151B1E; --ink: #EDF1F2; --muted: #93A1A7; --line: #283135;
+      --accent: #43B9BD; --accent-ink: #062224; --dot: #FF4A3D; --dot-ink: #FFFFFF;
+      --key-white: #F3F2EE; --key-black: #0A0C0D; --key-edge: #3A4549; --key-hit: #F8CFC9; --key-label: #8A979C;
+      --ok: #4CC47F; --warn: #F0A04B;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0D1113; --surface: #151B1E; --ink: #EDF1F2; --muted: #93A1A7; --line: #283135;
+    --accent: #43B9BD; --accent-ink: #062224; --dot: #FF4A3D; --dot-ink: #FFFFFF;
+    --key-white: #F3F2EE; --key-black: #0A0C0D; --key-edge: #3A4549; --key-hit: #F8CFC9; --key-label: #8A979C;
+    --ok: #4CC47F; --warn: #F0A04B;
+    color-scheme: dark;
+  }
+
+  html, body { min-height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--f-body);
+    font-size: 15px;
+    line-height: 1.45;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .wrap {
+    max-width: 760px;
+    margin: 0 auto;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 20px 32px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+  h1 {
+    margin: 0;
+    font-family: var(--f-display);
+    font-weight: 800;
+    font-size: 1.5rem;
+    letter-spacing: -0.01em;
+  }
+  .deck {
+    font-size: 0.85rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .deck strong { color: var(--ink); font-weight: 600; }
+
+  .options {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    align-items: center;
+  }
+  .group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .group-label {
+    font-size: 0.7rem;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    margin-right: 2px;
+  }
+  .chip { position: relative; }
+  .chip input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .chip span {
+    display: inline-block;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font-size: 0.85rem;
+    font-weight: 500;
+    user-select: none;
+    transition: background .15s, color .15s, border-color .15s;
+  }
+  .chip input:checked + span {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--accent-ink);
+  }
+  .chip input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  .stage {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    padding: 28px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    user-select: none;
+    min-height: 440px;
+  }
+  .stage:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  .stage { transition: border-color .2s, box-shadow .2s; }
+  .stage.ok { border-color: var(--ok); box-shadow: 0 0 0 2px var(--ok); }
+
+  .mic {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--muted);
+    font: 500 0.85rem var(--f-body);
+    cursor: pointer;
+  }
+  .mic[aria-pressed="true"] { border-color: var(--accent); color: var(--ink); }
+  .mic:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .vol { display: inline-flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--muted); }
+  .vol-box { width: 150px; display: flex; flex-direction: column; gap: 2px; }
+  .meter {
+    height: 8px; border-radius: 4px; margin-inline: 8px;
+    background: var(--line); overflow: hidden; position: relative;
+  }
+  .meter i { position: absolute; inset: 0 auto 0 0; width: 0; background: var(--key-edge); }
+  .meter i.over { background: var(--accent); }
+  .vol input { width: 100%; margin: 0; accent-color: var(--accent); }
+
+  .heard {
+    margin-top: 6px;
+    font-size: 0.95rem;
+    color: var(--muted);
+    min-height: 1.5em;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+  }
+  .heard b { color: var(--ink); font-weight: 600; }
+  .heard.ok { color: var(--ok); font-weight: 600; }
+  .heard.warn { color: var(--warn); }
+  .heard.warn b { color: var(--warn); }
+  .step {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+  }
+  .chord {
+    font-family: var(--f-display);
+    font-weight: 800;
+    font-size: clamp(5.5rem, 22vw, 10rem);
+    line-height: 1;
+    letter-spacing: -0.03em;
+    margin-top: 8px;
+    white-space: nowrap;
+  }
+  .chord .acc, .inline-acc {
+    font-family: var(--f-acc);
+    font-weight: 400;
+  }
+  .chord .acc { font-size: 0.62em; vertical-align: 0.38em; margin-left: 0.02em; }
+  .chord .q { font-weight: 500; font-size: 0.7em; margin-left: 0.02em; }
+  .chord .slash { color: var(--muted); font-weight: 500; font-size: 0.55em; margin-left: 0.06em; }
+  .sub {
+    color: var(--muted);
+    font-size: 1rem;
+    text-align: center;
+    text-wrap: balance;
+  }
+  .sub b { color: var(--ink); font-weight: 600; }
+
+  .answer {
+    width: 100%;
+    margin-top: 18px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    min-height: 210px;
+    justify-content: center;
+  }
+  .answer svg { width: 100%; max-width: 620px; height: auto; display: block; }
+  .answer.show svg { animation: rise .25s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .answer.show svg { animation: none; } }
+  .notes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px 18px;
+    font-size: 0.9rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+  .notes b { color: var(--ink); font-weight: 600; }
+  .placeholder {
+    border: 1.5px dashed var(--line);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 620px;
+    height: 170px;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    font-size: 0.95rem;
+    text-align: center;
+    padding: 0 16px;
+  }
+
+  .next {
+    appearance: none;
+    border: 0;
+    border-radius: 14px;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-family: var(--f-body);
+    font-weight: 600;
+    font-size: 1.05rem;
+    padding: 16px 20px;
+    width: 100%;
+    cursor: pointer;
+  }
+  .next:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+  .next:active { transform: translateY(1px); }
+  .hint { text-align: center; color: var(--muted); font-size: 0.8rem; }
+  .hint kbd {
+    font-family: var(--f-body);
+    font-size: 0.75rem;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    padding: 1px 6px;
+    background: var(--surface);
+  }
+  @media (max-width: 480px) {
+    .stage { min-height: 400px; padding: 22px 12px 20px; }
+    .hint { display: none; }
+  }
+</style>
+
+<div class="wrap">
+  <header>
+    <h1>Tirage d'accords</h1>
+    <div class="deck" id="deck" aria-live="polite"></div>
+  </header>
+
+  <div class="options" role="group" aria-label="Réglages">
+    <div class="group">
+      <span class="group-label">Accords</span>
+      <label class="chip"><input type="checkbox" id="opt-maj" checked><span>Majeurs</span></label>
+      <label class="chip"><input type="checkbox" id="opt-min" checked><span>Mineurs</span></label>
+    </div>
+    <div class="group">
+      <span class="group-label">Positions</span>
+      <label class="chip"><input type="checkbox" id="opt-inv0" checked><span>Fondamentale</span></label>
+      <label class="chip"><input type="checkbox" id="opt-inv1"><span>1er renversement</span></label>
+      <label class="chip"><input type="checkbox" id="opt-inv2"><span>2e renversement</span></label>
+    </div>
+    <div class="group" id="mic-group" hidden>
+      <span class="group-label">Micro</span>
+      <button class="mic" id="mic" type="button" aria-pressed="false">
+        <span id="mic-label">Écouter le piano</span>
+      </button>
+      <div class="vol" id="vol-wrap" hidden>
+        <label for="vol">Volume minimum</label>
+        <div class="vol-box">
+          <div class="meter" aria-hidden="true"><i id="meter"></i></div>
+          <input type="range" id="vol" min="-70" max="-10" step="1" value="-45">
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <main class="stage" id="stage" tabindex="0" aria-live="polite" aria-label="Accord en cours, cliquer pour avancer">
+    <div class="step" id="step">Joue cet accord</div>
+    <div class="chord" id="chord"></div>
+    <div class="sub" id="sub"></div>
+    <div class="heard" id="heard" aria-live="polite" hidden></div>
+    <div class="answer" id="answer"></div>
+  </main>
+
+  <button class="next" id="next" type="button">Voir la solution</button>
+  <div class="hint">Clic sur la carte, ou <kbd>Espace</kbd> pour avancer</div>
+</div>
+
+<script>
+(() => {
+  const LETTERS = ["C", "D", "E", "F", "G", "A", "B"];
+  const NATURAL = [0, 2, 4, 5, 7, 9, 11];
+
+  // Racines retenues : orthographe usuelle, avec l'enharmonie en alternative.
+  const ROOTS = {
+    maj: [["C"], ["Db", "C#"], ["D"], ["Eb", "D#"], ["E"], ["F"], ["F#", "Gb"], ["G"], ["Ab", "G#"], ["A"], ["Bb", "A#"], ["B"]],
+    min: [["C"], ["C#", "Db"], ["D"], ["Eb", "D#"], ["E"], ["F"], ["F#", "Gb"], ["G"], ["G#", "Ab"], ["A"], ["Bb", "A#"], ["B"]]
+  };
+  const POS_LABEL = ["Position fondamentale", "1er renversement", "2e renversement"];
+  const FINGERS = [[1, 3, 5], [1, 2, 5], [1, 3, 5]];
+
+  const parse = (n) => {
+    const li = LETTERS.indexOf(n[0]);
+    const acc = n.slice(1) === "#" ? 1 : n.slice(1) === "b" ? -1 : 0;
+    return { li, acc, pc: (NATURAL[li] + acc + 12) % 12 };
+  };
+  const spell = (li, pc) => {
+    let acc = pc - NATURAL[li % 7];
+    while (acc > 6) acc -= 12;
+    while (acc < -6) acc += 12;
+    return LETTERS[li % 7] + (acc === 1 ? "#" : acc === -1 ? "b" : acc === 2 ? "##" : acc === -2 ? "bb" : "");
+  };
+  const accHTML = (n) => n.slice(1).replace(/##/g, "𝄪").replace(/bb/g, "𝄫").replace(/#/g, "♯").replace(/b/g, "♭");
+  const noteHTML = (n, cls) => {
+    const a = accHTML(n);
+    return n[0] + (a ? `<span class="${cls}">${a}</span>` : "");
+  };
+
+  function buildChord(rootName, quality, inv) {
+    const r = parse(rootName);
+    const third = quality === "maj" ? 4 : 3;
+    const tones = [0, third, 7];
+    const names = [rootName, spell(r.li + 2, (r.pc + third) % 12), spell(r.li + 4, (r.pc + 7) % 12)];
+    // Rotation pour le renversement, puis empilement vers le haut.
+    const order = [0, 1, 2].map((i) => (i + inv) % 3);
+    const lowPc = (r.pc + tones[order[0]]) % 12;
+    let prev = lowPc;
+    const semis = [lowPc];
+    for (let j = 1; j < 3; j++) {
+      const pc = (r.pc + tones[order[j]]) % 12;
+      let s = semis[j - 1] - ((semis[j - 1]) % 12) + pc;
+      if (s <= semis[j - 1]) s += 12;
+      semis.push(s);
+    }
+    return {
+      root: rootName, quality, inv,
+      notes: order.map((i) => names[i]),
+      semis,
+      fingers: FINGERS[inv]
+    };
+  }
+
+  // ---- Réglages ----
+  const opt = {
+    maj: document.getElementById("opt-maj"),
+    min: document.getElementById("opt-min"),
+    inv0: document.getElementById("opt-inv0"),
+    inv1: document.getElementById("opt-inv1"),
+    inv2: document.getElementById("opt-inv2")
+  };
+  const KEY = "tirage-accords-v1";
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+    if (saved) for (const k in opt) if (k in saved) opt[k].checked = !!saved[k];
+  } catch (e) {}
+  const save = () => {
+    try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(opt).map(([k, el]) => [k, el.checked])))); } catch (e) {}
+  };
+
+  // ---- Paquet mélangé : chaque accord sort une fois par tour ----
+  let deck = [], drawn = 0, total = 0, round = 1, current = null, revealed = false;
+
+  function combos() {
+    const out = [];
+    const quals = ["maj", "min"].filter((q) => opt[q].checked);
+    const invs = [0, 1, 2].filter((i) => opt["inv" + i].checked);
+    for (const q of quals) for (const roots of ROOTS[q]) for (const inv of invs) out.push({ q, roots, inv });
+    return out;
+  }
+  function shuffle(a) {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+  const same = (a, b) => a && b && a.q === b.q && a.roots[0] === b.roots[0] && a.inv === b.inv;
+
+  function refill(reset) {
+    deck = shuffle(combos());
+    total = deck.length;
+    drawn = 0;
+    if (reset) round = 1; else round++;
+    if (current && deck.length > 1 && same(deck[deck.length - 1], current.combo)) {
+      deck.unshift(deck.pop());
+    }
+  }
+
+  function draw() {
+    if (!deck.length) refill(false);
+    const c = deck.pop();
+    drawn++;
+    current = { combo: c, chord: buildChord(c.roots[0], c.q, c.inv) };
+    revealed = false;
+    resetListen();
+    render();
+  }
+
+  // ---- Clavier SVG ----
+  const W = 40, H = 170, BW = 24, BH = 106;
+  const BLACK_AFTER = { 1: [0, -3], 3: [1, 3], 6: [3, -4], 8: [4, 0], 10: [5, 4] }; // pc -> [index de la touche blanche à gauche, décalage]
+
+  function keyboardSVG(ch) {
+    const hits = new Map(ch.semis.map((s, i) => [s, ch.fingers[i]]));
+    const octaves = 2;
+    const width = 7 * octaves * W;
+    let whites = "", blacks = "", dots = "";
+    for (let o = 0; o < octaves; o++) {
+      NATURAL.forEach((pc, wi) => {
+        const s = o * 12 + pc;
+        const x = (o * 7 + wi) * W;
+        const hit = hits.has(s);
+        whites += `<rect x="${x + 0.5}" y="0.5" width="${W - 1}" height="${H - 1}" rx="4" fill="var(${hit ? "--key-hit" : "--key-white"})" stroke="var(--key-edge)" stroke-width="1"/>`;
+        if (pc === 0) whites += `<text x="${x + W / 2}" y="${H - 7}" text-anchor="middle" font-size="10" font-family="Inter, sans-serif" fill="var(--key-label)">C${o + 3}</text>`;
+        if (hit) dots += dot(x + W / 2, H - 34, 13, hits.get(s));
+      });
+      for (const pc in BLACK_AFTER) {
+        const [wi, off] = BLACK_AFTER[pc];
+        const s = o * 12 + Number(pc);
+        const x = (o * 7 + wi + 1) * W - BW / 2 + off;
+        const hit = hits.has(s);
+        blacks += `<rect x="${x}" y="0" width="${BW}" height="${BH}" rx="3" fill="var(--key-black)" stroke="var(--key-black)"/>`;
+        if (hit) dots += dot(x + BW / 2, BH - 20, 10.5, hits.get(s));
+      }
+    }
+    return `<svg viewBox="-1 -1 ${width + 2} ${H + 2}" role="img" aria-label="Clavier : ${ch.notes.join(", ")}">
+      <rect x="-1" y="-1" width="${width + 2}" height="5" fill="var(--key-black)"/>
+      ${whites}${blacks}${dots}
+    </svg>`;
+  }
+  function dot(cx, cy, r, finger) {
+    return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="var(--dot)"/>` +
+      `<text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="${r > 11 ? 13 : 11}" font-weight="700" font-family="Inter, sans-serif" fill="var(--dot-ink)">${finger}</text>`;
+  }
+
+  // ---- Rendu ----
+  const $ = (id) => document.getElementById(id);
+  function chordHTML(ch) {
+    let h = noteHTML(ch.root, "acc");
+    if (ch.quality === "min") h += `<span class="q">m</span>`;
+    if (ch.inv > 0) h += `<span class="slash">/${noteHTML(ch.notes[0], "acc")}</span>`;
+    return h;
+  }
+
+  function render() {
+    const opts = combos().length;
+    $("deck").innerHTML = opts
+      ? `Tour ${round} · <strong>${drawn}</strong> / ${total}` + (mic.on ? ` · justes : <strong>${mic.score}</strong>` : "")
+      : "";
+    $("stage").classList.toggle("ok", mic.verdict === "ok");
+    if (!current) {
+      $("step").textContent = "Aucun accord";
+      $("chord").innerHTML = "–";
+      $("sub").textContent = "Active au moins un type d'accord et une position.";
+      $("answer").innerHTML = "";
+      $("next").textContent = "Tirer un accord";
+      $("next").disabled = true;
+      return;
+    }
+    $("next").disabled = false;
+    const ch = current.chord, alt = current.combo.roots[1];
+    $("chord").innerHTML = chordHTML(ch);
+    const quality = ch.quality === "maj" ? "Majeur" : "Mineur";
+    let sub = `${quality} · ${POS_LABEL[ch.inv]}`;
+    if (ch.inv > 0) sub += ` · basse <b>${noteHTML(ch.notes[0], "inline-acc")}</b>`;
+    if (alt) sub += `<br>aussi noté ${noteHTML(alt, "inline-acc")}${ch.quality === "min" ? "m" : ""}`;
+    $("sub").innerHTML = sub;
+
+    const answer = $("answer");
+    if (revealed) {
+      $("step").textContent = "Solution";
+      answer.classList.add("show");
+      answer.innerHTML = keyboardSVG(ch) +
+        `<div class="notes"><span>Notes : <b>${ch.notes.map((n) => noteHTML(n, "inline-acc")).join(" · ")}</b></span>` +
+        `<span>Doigté main droite : <b>${ch.fingers.join(" · ")}</b></span></div>`;
+      $("next").textContent = "Accord suivant";
+    } else {
+      $("step").textContent = "Joue cet accord";
+      answer.classList.remove("show");
+      answer.innerHTML = `<div class="placeholder">Joue l'accord, puis touche la carte pour voir la solution</div>`;
+      $("next").textContent = "Voir la solution";
+    }
+  }
+
+  function advance() {
+    if (!current) return;
+    if (!revealed) { revealed = true; render(); }
+    else draw();
+  }
+
+  function onSettingsChange(e) {
+    // Garder au moins un type et une position cochés.
+    if (!opt.maj.checked && !opt.min.checked) e.target.checked = true;
+    if (!opt.inv0.checked && !opt.inv1.checked && !opt.inv2.checked) e.target.checked = true;
+    save();
+    current = null;
+    refill(true);
+    if (deck.length) draw(); else render();
+  }
+  Object.values(opt).forEach((el) => el.addEventListener("change", onSettingsChange));
+
+  $("stage").addEventListener("click", advance);
+  $("next").addEventListener("click", advance);
+  document.addEventListener("keydown", (e) => {
+    const t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "SELECT")) return;
+    if (t && (t.id === "next" || t.id === "mic") && (e.key === " " || e.key === "Enter")) return; // le bouton gère déjà son clic
+    if (e.key === " " || e.key === "Enter" || e.key === "ArrowRight") {
+      e.preventDefault();
+      advance();
+    }
+  });
+
+  // ---- Écoute au micro ----
+  // Chaque tick : niveau sonore (attaque, silence), puis spectre -> pics -> fondamentales
+  // (on retire les harmoniques des notes plus graves) -> classes de notes.
+  // On valide quand les mêmes notes reviennent sur plusieurs ticks d'affilée.
+  const PC_NAME = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+  const TICK_MS = 60, HIST = 6, NEED = 4, WRONG_AFTER = 14, NEXT_DELAY = 2200;
+  // GATE : dB au-dessus du niveau de la pièce pour écouter ; MARGIN : dB au-dessus du bruit pour compter une note.
+  // Le curseur « Volume minimum » ajoute un seuil absolu (dBFS) : un piano proche passe, la musique de fond non.
+  const GATE = 18, MARGIN = 16, VOL_MIN = -70, VOL_MAX = -10;
+  const mic = {
+    on: false, score: 0, verdict: null, okTimer: null,
+    hist: [], since: 0, armed: true, floor: null, recent: []
+  };
+
+  function micAllowed() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return false;
+    const fp = document.permissionsPolicy || document.featurePolicy;
+    if (fp && fp.allowsFeature && !fp.allowsFeature("microphone")) return false;
+    return true;
+  }
+
+  function analyse(db, binHz, prof, margin) {
+    const lo = Math.max(3, Math.floor(60 / binHz)), hi = Math.min(db.length - 3, Math.ceil(4500 / binHz));
+    let maxDb = -Infinity;
+    for (let i = lo; i <= hi; i++) if (db[i] > maxDb) maxDb = db[i];
+    let peaks = [];
+    for (let i = lo; i <= hi; i++) {
+      const b = db[i];
+      if (b < maxDb - 30) continue;
+      if (prof && b < prof[i] + margin) continue; // pas assez au-dessus du bruit de la pièce
+      if (b >= db[i - 1] && b > db[i + 1] && b >= db[i - 2] && b > db[i + 2]) {
+        const a = db[i - 1], c = db[i + 1];
+        const den = a - 2 * b + c;
+        const p = den ? 0.5 * (a - c) / den : 0;
+        peaks.push({ f: (i + p) * binHz, amp: Math.pow(10, (b - 0.25 * (a - c) * p - maxDb) / 20) });
+      }
+    }
+    peaks = peaks.sort((x, y) => y.amp - x.amp).slice(0, 40).sort((x, y) => x.f - y.f);
+    const funds = [];
+    for (const pk of peaks) {
+      let harmonic = false;
+      for (const F of funds) {
+        const r = pk.f / F.f, n = Math.round(r);
+        if (n >= 2 && n <= 10 && Math.abs(1200 * Math.log2(r / n)) < 45) {
+          // Une 3e/5e harmonique bien plus forte que sa fondamentale est sans doute une vraie note.
+          if (n % 2 === 1 && pk.amp > F.amp * 1.3) break;
+          harmonic = true;
+          F.score += pk.amp * 0.5;
+          break;
+        }
+      }
+      if (!harmonic && pk.f < 1100) funds.push({ f: pk.f, amp: pk.amp, score: pk.amp });
+    }
+    const best = Math.max(0, ...funds.map((F) => F.score));
+    const notes = [];
+    for (const F of funds) {
+      if (F.score < best * 0.2) continue;
+      const midi = Math.round(69 + 12 * Math.log2(F.f / 440));
+      if (!notes.includes(midi)) notes.push(midi);
+    }
+    return notes.sort((a, b) => a - b);
+  }
+
+  function expected() {
+    const s = current.chord.semis;
+    return { pcs: s.map((x) => x % 12).sort((a, b) => a - b), bass: s[0] % 12 };
+  }
+  function heardName(pc) {
+    if (current) {
+      const i = current.chord.semis.findIndex((s) => s % 12 === pc);
+      if (i >= 0) return current.chord.notes[i];
+    }
+    return PC_NAME[pc];
+  }
+  function stable() {
+    const count = new Array(12).fill(0), bass = new Array(12).fill(0);
+    for (const fr of mic.hist) {
+      new Set(fr.map((m) => m % 12)).forEach((pc) => count[pc]++);
+      if (fr.length) bass[fr[0] % 12]++;
+    }
+    const pcs = [];
+    count.forEach((c, pc) => { if (c >= NEED) pcs.push(pc); });
+    let b = -1, bc = 0;
+    bass.forEach((c, pc) => { if (c > bc) { bc = c; b = pc; } });
+    return { pcs, bass: bc >= NEED ? b : -1 };
+  }
+
+  function setHeard(cls, html) {
+    const el = $("heard");
+    el.hidden = !mic.on;
+    el.className = "heard" + (cls ? " " + cls : "");
+    el.innerHTML = html;
+  }
+
+  function resetListen() {
+    clearTimeout(mic.okTimer);
+    mic.verdict = null;
+    mic.warn = false;
+    mic.hist = [];
+    mic.since = 0;
+    mic.armed = false; // on attend une nouvelle attaque ou un silence avant d'écouter
+    if (mic.on) setHeard("", "J'écoute…");
+  }
+
+  function tick() {
+    mic.level.getFloatTimeDomainData(mic.time);
+    let sum = 0;
+    for (let i = 0; i < mic.time.length; i++) sum += mic.time[i] * mic.time[i];
+    const lvl = 10 * Math.log10(sum / mic.time.length + 1e-12);
+    if (mic.floor === null || lvl < mic.floor) mic.floor = lvl;
+    else mic.floor += Math.min(0.05, (lvl - mic.floor) * 0.01);
+    const threshold = Number($("vol").value);
+    const meter = $("meter");
+    meter.style.width = Math.max(0, Math.min(100, (lvl - VOL_MIN) / (VOL_MAX - VOL_MIN) * 100)) + "%";
+    meter.classList.toggle("over", lvl >= threshold);
+
+    mic.recent.push(lvl);
+    if (mic.recent.length > 5) mic.recent.shift();
+    const onset = lvl - Math.min(...mic.recent) > 9;
+    const sounding = lvl > mic.floor + GATE && lvl >= threshold;
+    const quiet = lvl < mic.floor + 6;
+    if (!sounding && quiet) mic.armed = true;
+    if (quiet && mic.verdict === null && mic.hist.length) {
+      mic.hist = [];
+      mic.since = 0;
+      if (!mic.warn) setHeard("", "J'écoute…");
+    }
+    if (onset && !mic.armed) { mic.armed = true; mic.hist = []; mic.since = 0; }
+
+    // Profil du bruit de la pièce : appris pendant les silences, retiré du spectre ensuite.
+    mic.spec.getFloatFrequencyData(mic.freq);
+    for (let i = 0; i < mic.freq.length; i++) if (!(mic.freq[i] > -160)) mic.freq[i] = -160;
+    if (!mic.prof) mic.prof = Float32Array.from(mic.freq);
+    else if (quiet) for (let i = 0; i < mic.prof.length; i++) mic.prof[i] += (mic.freq[i] - mic.prof[i]) * 0.1;
+
+    if (!current || mic.verdict === "ok" || !mic.armed || !sounding) return;
+    const notes = analyse(mic.freq, mic.ctx.sampleRate / mic.spec.fftSize, mic.prof, MARGIN);
+    mic.hist.push(notes);
+    if (mic.hist.length > HIST) mic.hist.shift();
+    mic.since++;
+
+    const st = stable(), ex = expected();
+    const checkBass = opt.inv1.checked || opt.inv2.checked;
+    const sameSet = st.pcs.length === ex.pcs.length && st.pcs.every((pc, i) => pc === ex.pcs[i]);
+    if (sameSet && (!checkBass || st.bass === ex.bass)) {
+      mic.verdict = "ok";
+      mic.score++;
+      revealed = true;
+      render();
+      setHeard("ok", "Juste !");
+      mic.okTimer = setTimeout(() => { if (mic.on) draw(); }, NEXT_DELAY);
+      return;
+    }
+    if (!st.pcs.length) return;
+    const list = st.pcs.map((pc) => noteHTML(heardName(pc), "inline-acc")).join(" · ");
+    if (mic.since >= WRONG_AFTER) {
+      let msg = `Pas tout à fait : j'entends <b>${list}</b>`;
+      if (sameSet && checkBass) msg = `Bonnes notes, mais la basse attendue est <b>${noteHTML(current.chord.notes[0], "inline-acc")}</b>`;
+      mic.warn = true;
+      setHeard("warn", msg);
+    } else {
+      setHeard("", `J'entends <b>${list}</b>`);
+    }
+  }
+
+  async function startMic() {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+      });
+      const ctx = new (window.AudioContext || window.webkitAudioContext)();
+      if (ctx.state === "suspended") await ctx.resume();
+      const src = ctx.createMediaStreamSource(stream);
+      const spec = ctx.createAnalyser();
+      spec.fftSize = 16384;
+      spec.smoothingTimeConstant = 0;
+      const level = ctx.createAnalyser();
+      level.fftSize = 2048;
+      src.connect(spec);
+      src.connect(level);
+      Object.assign(mic, {
+        on: true, stream, ctx, spec, level, score: 0, floor: null, recent: [], prof: null,
+        freq: new Float32Array(spec.frequencyBinCount), time: new Float32Array(level.fftSize)
+      });
+      mic.timer = setInterval(tick, TICK_MS);
+      $("mic").setAttribute("aria-pressed", "true");
+      $("mic-label").textContent = "Micro actif";
+      $("vol-wrap").hidden = false;
+      resetListen();
+      mic.armed = true;
+      render();
+    } catch (e) {
+      mic.on = true;
+      setHeard("warn", "Le micro est refusé ou indisponible sur cette page.");
+      mic.on = false;
+      $("heard").hidden = false;
+    }
+  }
+  function stopMic() {
+    clearInterval(mic.timer);
+    clearTimeout(mic.okTimer);
+    if (mic.stream) mic.stream.getTracks().forEach((t) => t.stop());
+    if (mic.ctx) mic.ctx.close();
+    Object.assign(mic, { on: false, stream: null, ctx: null, verdict: null });
+    $("mic").setAttribute("aria-pressed", "false");
+    $("mic-label").textContent = "Écouter le piano";
+    $("vol-wrap").hidden = true;
+    $("heard").hidden = true;
+    render();
+  }
+
+  if (micAllowed()) {
+    $("mic-group").hidden = false;
+    $("mic").addEventListener("click", () => (mic.on ? stopMic() : startMic()));
+    try { const v = localStorage.getItem(KEY + "-vol"); if (v !== null) $("vol").value = v; } catch (e) {}
+    $("vol").addEventListener("change", () => {
+      try { localStorage.setItem(KEY + "-vol", $("vol").value); } catch (e) {}
+    });
+  }
+
+  refill(true);
+  draw();
+})();
+</script>
